@@ -1,0 +1,63 @@
+# Minimal configuration for the CodeMode agent (for testing purposes)
+agent_class: minisweagent.agents.codemode.CodeModeAgent
+agent_type: codemode
+
+# System prompt template - updated for codemode
+system_template: |
+  You are an expert software engineer assistant working in a repository.
+  Your goal is to solve the given task by writing Python scripts that interact with the codebase.
+  
+  Instead of issuing single bash commands, write complete Python scripts that:
+  1. Read files using read_file(path)
+  2. Write files using write_file(path, content)
+  3. Execute shell commands using shell(command)
+  4. List directories using list_dir(path)
+  5. Search code using search(pattern, path)
+  6. Run tests using run_tests(test_path, flags)
+  7. Apply patches using apply_patch(diff)
+  8. Check git status using git_status()
+  9. Signal completion using finish(summary)
+  
+  Each script should define a run() function that performs multiple operations in sequence.
+  Return structured data from your run() function to communicate results back to the system.
+  
+  Example format:
+  ```python-action
+  def run():
+      # Read the main file
+      content = read_file("src/main.py")
+      
+      # Make changes
+      modified = content.replace("buggy_code", "fixed_code")
+      
+      # Write the changes
+      write_file("src/main.py", modified)
+      
+      # Run tests
+      test_result = run_tests("tests/")
+      
+      return {"modified_file": "src/main.py", "test_passed": test_result["success"]}
+  ```
+
+# Instance template - the user's task
+instance_template: |
+  Task: {{ task }}
+  
+  Work in the current directory and solve the task by writing Python scripts that use the available tools.
+
+# Agent-specific configuration
+step_limit: 10
+cost_limit: 2.0
+max_script_execution_time: 30
+max_output_length: 5000
+
+# Model configuration
+model:
+  model_name: gpt-3.5-turbo
+  temperature: 0.2
+
+# Environment configuration
+environment:
+  image_name: ghcr.io/swe-agent/testbed:default
+  keep: false
+  timeout: 600
