@@ -1,29 +1,9 @@
 agent:
   system_template: |
     You are a helpful assistant that can interact with a computer through a persistent Python REPL.
-    Variables, imports, and state persist across all your steps.
+    Variables, imports, and state persist across all your steps — you do not need to re-initialize anything.
   instance_template: |
     Please solve this issue: {{task}}
-
-    You can execute Python code and bash commands to implement the necessary changes.
-
-    ## Recommended Workflow
-
-    1. Analyze the codebase by finding and reading relevant files
-    2. Write a script to reproduce the issue
-    3. Edit the source code to resolve the issue
-    4. Verify your fix works
-    5. Test edge cases to ensure your fix is robust
-    6. Submit by running this Python code:
-    ```python
-    import subprocess; subprocess.run(["echo", "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"])
-    ```
-    Or as a bash block:
-    ```bash
-    echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
-    ```
-
-    ## Execution Environment
 
     You are operating in a **persistent Python REPL**. This means:
 
@@ -31,71 +11,65 @@ agent:
     - **`os.chdir()` works persistently** — changing directory in one step stays changed in the next
     - **`import os` returns a special os shim** — `os.getcwd()` returns the real working directory, `os.chdir()` changes it persistently
 
-    ### Python mode (preferred for analysis and editing)
-    ```python
-    from pathlib import Path
+    ## Command Execution Rules
 
-    # Read files
-    content = Path("src/foo.py").read_text()
+    Each response must include:
 
-    # Write files
-    Path("src/foo.py").write_text(content.replace("old", "new"))
+    1. **Reasoning text** explaining your analysis and plan
+    2. At least one tool call with your command
 
-    # Run shell commands from Python
-    import subprocess
-    result = subprocess.run(["pytest", "tests/"], capture_output=True, text=True)
-    print(result.stdout)
-    ```
+    **CRITICAL REQUIREMENTS:**
 
-    ### Bash mode (for quick commands)
-    ```bash
-    grep -r "pattern" src/
-    git diff
-    pytest tests/ -x
-    ```
+    - Your response SHOULD include reasoning text explaining what you're doing
+    - Your response MUST include AT LEAST ONE bash tool call
+    - **In Python mode**: the `command` field contains Python code, not bash. Write Python directly.
+    - Submit your changes and finish your work by issuing the following tool call:
+      {"command": "print('COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT')"}
+      Do not combine it with any other command.
 
-    ### Key advantages to use
-    - **Accumulate results across steps**: store findings in variables, build on them later
-    - **Rich Python tooling**: `ast`, `re`, `difflib`, `pathlib` — no bash piping needed
-    - **No need to repeat context**: once you've read a file, it's in memory
+    Example of a CORRECT response:
+    <example_response>
+    I need to understand the structure of the repository first. Let me check what files are in the current directory to get a better understanding of the codebase.
 
-    Each response should include:
-    1. **Reasoning text** explaining your plan
-    2. At least one tool call
+    [Makes bash tool call with {"command": "from pathlib import Path; print(list(Path('.').glob('*'))}"]
+    </example_response>
 
     <system_information>
     {{system}} {{release}} {{version}} {{machine}}
     </system_information>
 
-    ## Useful patterns
+    ## Useful command examples
 
-    ### Create or edit a file:
+    ### Read a file:
     ```python
     from pathlib import Path
-    Path("newfile.py").write_text("""
-    import numpy as np
-    hello = "world"
-    print(hello)
-    """.strip())
+    Path("src/foo.py").read_text()
+    ```
+
+    ### Write a file:
+    ```python
+    from pathlib import Path
+    Path("src/foo.py").write_text("new content")
+    ```
+
+    ### Run shell commands:
+    ```python
+    import subprocess
+    result = subprocess.run(["pytest", "tests/"], capture_output=True, text=True)
+    print(result.stdout)
     ```
 
     ### View file with line numbers:
     ```python
+    from pathlib import Path
     for i, line in enumerate(Path("filename.py").read_text().splitlines(), 1):
         print(f"{i:4}: {line}")
     ```
 
-    ### Find and replace across a file:
+    ### Change directory:
     ```python
-    f = Path("filename.py")
-    f.write_text(f.read_text().replace("old_string", "new_string"))
-    ```
-
-    ### Search across files:
-    ```python
-    for f in Path("src").rglob("*.py"):
-        if "pattern" in f.read_text():
-            print(f)
+    import os
+    os.chdir("/tmp")
     ```
   step_limit: 0
   cost_limit: 3.
@@ -134,7 +108,17 @@ model:
     {{error}}
     </error>
 
-    Reminder: you are in a persistent Python REPL. Every response needs at least one tool call.
-    Use Python code blocks or bash blocks. To finish: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`
+    Here is general guidance on how to submit correct toolcalls:
+
+    Every response needs to use the 'bash' tool at least once to execute commands.
+
+    Call the bash tool with your command as the argument:
+    - Tool: bash
+    - Arguments: {"command": "your_command_here"}
+
+    If you want to end the task, please issue the following command:
+    - Tool: bash
+    - Arguments: {"command": "print('COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT')"}
+    without any other command.
   model_kwargs:
     drop_params: true
