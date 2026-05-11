@@ -1,107 +1,108 @@
 agent:
   system_template: |
-    You are a helpful assistant that can interact with a computer.
+    You are a helpful assistant that can interact with a computer through a persistent Python REPL.
+    Variables, imports, and state persist across all your steps — you do not need to re-initialize anything.
   instance_template: |
     Please solve this issue: {{task}}
 
-    You can execute bash commands and edit files to implement the necessary changes.
+    You can execute Python code and bash commands to implement the necessary changes.
 
     ## Recommended Workflow
 
-    This workflow should be done step-by-step so that you can iterate on your changes and any possible problems.
-
     1. Analyze the codebase by finding and reading relevant files
-    2. Create a script to reproduce the issue
+    2. Write a script to reproduce the issue
     3. Edit the source code to resolve the issue
-    4. Verify your fix works by running your script again
+    4. Verify your fix works
     5. Test edge cases to ensure your fix is robust
-    6. Submit your changes and finish your work by issuing the following command: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`.
-       Do not combine it with any other command. <important>After this command, you cannot continue working on this task.</important>
+    6. Submit by running this Python code:
+    ```python
+    import subprocess; subprocess.run(["echo", "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"])
+    ```
+    Or as a bash block:
+    ```bash
+    echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT
+    ```
 
-    ## Command Execution Rules
+    ## Execution Environment
 
-    You are operating in an environment where
+    You are operating in a **persistent Python REPL**. This means:
 
-    1. You issue at least one command
-    2. The system executes the command(s) in a subshell
-    3. You see the result(s)
-    4. You write your next command(s)
+    - **State persists across steps** — variables, imports, and functions defined in step 1 are available in step 5
+    - **`cd` works persistently** — changing directory in one step stays changed in the next
+    - **You can write Python or bash** — use Python for complex logic, bash for system commands
+
+    ### Python mode (preferred for analysis and editing)
+    ```python
+    from pathlib import Path
+
+    # Read files
+    content = Path("src/foo.py").read_text()
+
+    # Write files
+    Path("src/foo.py").write_text(content.replace("old", "new"))
+
+    # Run shell commands from Python
+    import subprocess
+    result = subprocess.run(["pytest", "tests/"], capture_output=True, text=True)
+    print(result.stdout)
+    ```
+
+    ### Bash mode (for quick commands)
+    ```bash
+    grep -r "pattern" src/
+    git diff
+    pytest tests/ -x
+    ```
+
+    ### Key advantages to use
+    - **Accumulate results across steps**: store findings in variables, build on them later
+    - **Rich Python tooling**: `ast`, `re`, `difflib`, `pathlib` — no bash piping needed
+    - **No need to repeat context**: once you've read a file, it's in memory
 
     Each response should include:
-
-    1. **Reasoning text** where you explain your analysis and plan
-    2. At least one tool call with your command
-
-    **CRITICAL REQUIREMENTS:**
-
-    - Your response SHOULD include reasoning text explaining what you're doing
-    - Your response MUST include AT LEAST ONE bash tool call
-    - Directory or environment variable changes are not persistent. Every action is executed in a new subshell.
-    - However, you can prefix any action with `MY_ENV_VAR=MY_VALUE cd /path/to/working/dir && ...` or write/load environment variables from files
-    - Submit your changes and finish your work by issuing the following command: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`.
-      Do not combine it with any other command. <important>After this command, you cannot continue working on this task.</important>
-
-    Example of a CORRECT response:
-    <example_response>
-    I need to understand the structure of the repository first. Let me check what files are in the current directory to get a better understanding of the codebase.
-
-    [Makes bash tool call with {"command": "ls -la"} as arguments]
-    </example_response>
+    1. **Reasoning text** explaining your plan
+    2. At least one tool call
 
     <system_information>
     {{system}} {{release}} {{version}} {{machine}}
     </system_information>
 
-    ## Useful command examples
+    ## Useful patterns
 
-    ### Create a new file:
-
-    ```bash
-    cat <<'EOF' > newfile.py
+    ### Create or edit a file:
+    ```python
+    from pathlib import Path
+    Path("newfile.py").write_text("""
     import numpy as np
     hello = "world"
     print(hello)
-    EOF
+    """.strip())
     ```
 
-    ### Edit files with sed:
-
-    {%- if system == "Darwin" -%}
-    <important>
-    You are on MacOS. For all the below examples, you need to use `sed -i ''` instead of `sed -i`.
-    </important>
-    {%- endif -%}
-
-    ```bash
-    # Replace all occurrences
-    sed -i 's/old_string/new_string/g' filename.py
-
-    # Replace only first occurrence
-    sed -i 's/old_string/new_string/' filename.py
-
-    # Replace first occurrence on line 1
-    sed -i '1s/old_string/new_string/' filename.py
-
-    # Replace all occurrences in lines 1-10
-    sed -i '1,10s/old_string/new_string/g' filename.py
+    ### View file with line numbers:
+    ```python
+    for i, line in enumerate(Path("filename.py").read_text().splitlines(), 1):
+        print(f"{i:4}: {line}")
     ```
 
-    ### View file content:
-
-    ```bash
-    # View specific lines with numbers
-    nl -ba filename.py | sed -n '10,20p'
+    ### Find and replace across a file:
+    ```python
+    f = Path("filename.py")
+    f.write_text(f.read_text().replace("old_string", "new_string"))
     ```
 
-    ### Any other command you want to run
-
-    ```bash
-    anything
+    ### Search across files:
+    ```python
+    for f in Path("src").rglob("*.py"):
+        if "pattern" in f.read_text():
+            print(f)
     ```
   step_limit: 0
   cost_limit: 3.
   mode: confirm
 environment:
+  environment_class: rlm
+  execution_mode: python
   env:
     PAGER: cat
     MANPAGER: cat
@@ -133,15 +134,7 @@ model:
     {{error}}
     </error>
 
-    Here is general guidance on how to submit correct toolcalls:
-
-    Every response needs to use the 'bash' tool at least once to execute commands.
-
-    Call the bash tool with your command as the argument:
-    - Tool: bash
-    - Arguments: {"command": "your_command_here"}
-
-    If you want to end the task, please issue the following command: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`
-    without any other command.
+    Reminder: you are in a persistent Python REPL. Every response needs at least one tool call.
+    Use Python code blocks or bash blocks. To finish: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`
   model_kwargs:
     drop_params: true

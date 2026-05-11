@@ -2,14 +2,18 @@
 <a href="https://mini-swe-agent.com/latest/"><img src="https://github.com/SWE-agent/mini-swe-agent/raw/main/docs/assets/mini-swe-agent-banner.svg" alt="mini-swe-agent banner" style="height: 7em"/></a>
 </div>
 
-# The minimal AI software engineering agent
+# mini-rlm-agent — persistent REPL agent for AI coding
+
+An [RLM](https://github.com/mariozechner/rlm) implementation of [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) that replaces stateless `subprocess.run` with a **persistent Python REPL**.
+
+📄 [Paper](https://arxiv.org/abs/2512.24601v1) &nbsp;·&nbsp; 📦 [RLM package](https://github.com/mariozechner/rlm) &nbsp;·&nbsp; 🤖 [Upstream mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent)
 
 📣 [New tutorial on building minimal AI agents](https://minimal-agent.com/)<br/>
 📣 [Gemini 3 Pro reaches 74% on SWE-bench verified with mini-swe-agent!](https://x.com/KLieret/status/1991164693839270372)<br/>
 📣 [New blogpost: Randomly switching between GPT-5 and Sonnet 4 boosts performance](https://www.swebench.com/post-250820-mini-roulette.html)
 
+[![Paper](https://img.shields.io/badge/Paper-arXiv-green?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2512.24601v1)
 [![Docs](https://img.shields.io/badge/Docs-green?style=for-the-badge&logo=materialformkdocs&logoColor=white)](https://mini-swe-agent.com/latest/)
-[![Slack](https://img.shields.io/badge/Slack-4A154B?style=for-the-badge&logo=slack&logoColor=white)](https://join.slack.com/t/swe-bench/shared_invite/zt-36pj9bu5s-o3_yXPZbaH2wVnxnss1EkQ)
 [![PyPI - Version](https://img.shields.io/pypi/v/mini-swe-agent?style=for-the-badge&logo=python&logoColor=white&labelColor=black&color=deeppink)](https://pypi.org/project/mini-swe-agent/)
 
 > [!WARNING]
@@ -150,6 +154,67 @@ agent.run("Write a sudoku game")
 </tr>
 </table>
 
+## RLM Environment — persistent Python REPL for agents
+
+This is an [RLM](https://github.com/mariozechner/rlm) implementation of mini-swe-agent that replaces the stateless `subprocess.run` bash runner with a **persistent Python REPL**.
+
+📄 **[Paper](https://arxiv.org/abs/2512.24601v1)** — see the RLM paper for the full methodology, benchmarks, and analysis.
+
+**What this means:**
+
+- **State persists across steps** — variables, imports, and functions survive between turns
+- **`cd` works persistently** — directory changes accumulate across steps
+- **`os.getcwd()` returns the real cwd** — not a `/tmp/repl_env_*` sandbox path
+- **Two execution modes:**
+  - `bash` (default) — model writes normal bash; wrapped in `subprocess.run` inside the REPL
+  - `python` — model writes Python directly in the persistent REPL namespace
+
+**Setup:**
+
+```bash
+pip install rlm          # the RLM package (https://github.com/mariozechner/rlm)
+pip install -e .         # this project
+```
+
+**Usage (Python API):**
+
+```python
+from minisweagent.agents.default import DefaultAgent
+from minisweagent.models.litellm_model import LiteLLMModel
+from minisweagent.environments.rlm import RLMEnvironment
+
+env = RLMEnvironment(
+    cwd="/repo",
+    execution_mode="python",  # or "bash"
+)
+model = LiteLLMModel(model_name="openai/gpt-4o")
+agent = DefaultAgent(model=model, env=env)
+result = agent.run(task="Fix the bug in foo.py")
+```
+
+**Usage (CLI / YAML config):**
+
+The default `mini.yaml` config already uses RLM environment in python mode:
+
+```yaml
+environment:
+  environment_class: rlm
+  execution_mode: python
+  cwd: /repo
+  env:
+    PAGER: cat
+    TQDM_DISABLE: '1'
+```
+
+Run it:
+
+```bash
+mini --config src/minisweagent/config/mini.yaml "Fix the bug in foo.py"
+```
+
+> [!TIP]
+> The system/instance template in `mini.yaml` is tuned for the persistent REPL — it tells the model that state persists, `cd` is sticky, and Python is the preferred language.
+
 ## Let's get started!
 
 **Option 1:** If you just want to try out the CLI (package installed in anonymous virtual environment)
@@ -196,6 +261,18 @@ If you found this work helpful, please consider citing the [SWE-agent paper](htt
   booktitle={The Thirty-eighth Annual Conference on Neural Information Processing Systems},
   year={2024},
   url={https://arxiv.org/abs/2405.15793}
+}
+```
+
+If you use the RLM environment, please also cite the [RLM paper](https://arxiv.org/abs/2512.24601v1):
+
+```bibtex
+@article{zhang2025recursive,
+  title={Recursive Language Models},
+  author={Zhang, Alex L. and Kraska, Tim and Khattab, Omar},
+  journal={arXiv preprint arXiv:2512.24601},
+  year={2025},
+  url={https://arxiv.org/abs/2512.24601}
 }
 ```
 
