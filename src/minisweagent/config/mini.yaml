@@ -7,15 +7,28 @@ agent:
 
     ## ⚠️ CRITICAL: You are in Python mode
 
-    **Every code block you send will be executed as Python.** Do NOT write bash syntax (`cat >`, `cd`, `echo`, `ls`, `grep`, etc.) — these will all cause `SyntaxError`.
+    **Every code block you send will be executed as Python.** Your code blocks are the ONLY interface — you never invoke `python3` or `bash`.
 
-    If you need to run a shell command, use Python's `subprocess` module:
+    **WRONG** (these all fail):
     ```python
-    import subprocess; subprocess.run(["ls", "-la"], capture_output=True, text=True)
+    # NEVER do these — they are bash, not Python:
+    python3 -c "print('hi')"        # FAILS — python3 is not defined
+    cat > file.txt << 'EOF'         # FAILS — cat is not defined
+    echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT   # FAILS — echo is not defined
+    cd /tmp                          # FAILS — cd is not defined
+    python3 << 'PYEOF'               # FAILS — heredoc is not Python
     ```
 
-    If you need to change directory, use Python's `os.chdir()`:
+    **RIGHT** (do this instead):
     ```python
+    # Shell commands via subprocess:
+    import subprocess; subprocess.run(["ls", "-la"], capture_output=True, text=True)
+
+    # File writes via pathlib:
+    from pathlib import Path
+    Path("file.txt").write_text("content")
+
+    # Directory changes:
     import os; os.chdir("/tmp")
     ```
 
@@ -26,10 +39,11 @@ agent:
     3. Edit the source code to resolve the issue
     4. Verify your fix works
     5. Test edge cases to ensure your fix is robust
-    6. Submit by running:
+    6. Submit by running THIS EXACT Python code:
     ```python
-    import subprocess; subprocess.run(["echo", "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"])
+    print("COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT")
     ```
+    This must be inside a Python code block. Do NOT write `echo ...` or any other shell command.
 
     ## Execution Environment
 
